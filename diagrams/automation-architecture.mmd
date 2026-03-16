@@ -1,0 +1,21 @@
+flowchart LR
+    A[Customer Query\nWhatsApp / Instagram / Email / Web Chat] --> B[n8n Webhook Ingestion]
+    B --> C[Normalize + Clean Message]
+    C --> D{Keyword Rule Match?}
+
+    D -->|Yes| E[Assign Category + Auto Template]
+    D -->|No| F[OpenAI gpt-4o-mini\nCategory + Sentiment]
+
+    E --> G[Escalation Check]
+    F --> G
+
+    G -->|needs_human = true| H[Create Notion Ticket]
+    G -->|needs_human = true| I[Notify Support Staff WhatsApp]
+
+    G -->|all cases| J[Send Auto Reply by Platform]
+    J --> K[WhatsApp Template]
+    J --> L[Instagram Reply via Graph API]
+    J --> M[Email Reply via Gmail]
+
+    G --> N[Append Row to Google Sheets Raw_Log]
+    N --> O[Looker Studio Dashboard\nPercent distribution, trends, KPIs]

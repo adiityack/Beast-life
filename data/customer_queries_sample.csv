@@ -1,0 +1,56 @@
+timestamp,platform,sender_id,message_text,expected_category
+2026-03-01T10:15:00Z,whatsapp,919876540001,Where is my order BL10231? still not shipped,Order Status
+2026-03-01T10:17:00Z,instagram,ig_201,order status please,Order Status
+2026-03-01T10:20:00Z,email,user1@example.com,Need tracking link for order BL8831,Order Status
+2026-03-01T10:24:00Z,website_chat,web_991,refund chahiye paise wapas,Refund Request
+2026-03-01T10:29:00Z,whatsapp,919876540002,want refund for my order,Refund Request
+2026-03-01T11:01:00Z,whatsapp,919876540003,Delivery is late by 5 days,Delivery Delay
+2026-03-01T11:12:00Z,instagram,ig_202,kab aayega order abhi nahi aaya,Delivery Delay
+2026-03-01T11:22:00Z,email,user2@example.com,still waiting not received my parcel,Delivery Delay
+2026-03-01T11:30:00Z,website_chat,web_992,my subscription auto debit issue,Subscription Issue
+2026-03-01T11:39:00Z,whatsapp,919876540004,cancel subscription please,Subscription Issue
+2026-03-01T11:45:00Z,whatsapp,919876540005,payment failed but money deducted,Payment Issue
+2026-03-01T12:05:00Z,instagram,ig_203,double charge on card transaction failed,Payment Issue
+2026-03-01T12:25:00Z,email,user3@example.com,payment nahi hua order pending,Payment Issue
+2026-03-01T12:44:00Z,whatsapp,919876540006,wrong product delivered and box damaged,Product Complaint
+2026-03-01T13:01:00Z,instagram,ig_204,product smell weird complaint,Product Complaint
+2026-03-01T13:18:00Z,email,user4@example.com,received expired product,Product Complaint
+2026-03-01T13:31:00Z,website_chat,web_993,what is the price of whey 1kg,General Query
+2026-03-01T13:46:00Z,whatsapp,919876540007,stock available for combo pack?,General Query
+2026-03-01T14:05:00Z,email,user5@example.com,How much does creatine cost,General Query
+2026-03-02T09:10:00Z,whatsapp,919876540008,where is my order status update needed,Order Status
+2026-03-02T09:22:00Z,instagram,ig_205,dispatch hua kya,Order Status
+2026-03-02T09:40:00Z,website_chat,web_994,return request money back,Refund Request
+2026-03-02T09:55:00Z,email,user6@example.com,Need refund and cancel order,Refund Request
+2026-03-02T10:11:00Z,whatsapp,919876540009,late delivery 1 week ho gaya,Delivery Delay
+2026-03-02T10:20:00Z,instagram,ig_206,still waiting order not received,Delivery Delay
+2026-03-02T10:32:00Z,email,user7@example.com,billing issue in my plan renewal,Subscription Issue
+2026-03-02T10:44:00Z,whatsapp,919876540010,membership renew not working,Subscription Issue
+2026-03-02T10:51:00Z,website_chat,web_995,transaction failed but amount deducted,Payment Issue
+2026-03-02T11:08:00Z,email,user8@example.com,not charged but checkout failed,Payment Issue
+2026-03-02T11:22:00Z,whatsapp,919876540011,broken seal and bad taste,Product Complaint
+2026-03-02T11:34:00Z,instagram,ig_207,defective shaker in my combo,Product Complaint
+2026-03-02T11:47:00Z,email,user9@example.com,available offers right now?,General Query
+2026-03-02T12:03:00Z,website_chat,web_996,buy link for protein combo,General Query
+2026-03-03T10:05:00Z,whatsapp,919876540012,HELLO I AM VERY ANGRY WHERE IS MY ORDER,Order Status
+2026-03-03T10:19:00Z,email,user10@example.com,Please assist with refund urgently,Refund Request
+2026-03-03T10:31:00Z,instagram,ig_208,my payment got deducted twice,Payment Issue
+2026-03-03T10:45:00Z,website_chat,web_997,my product has bad smell and powder texture issue,Product Complaint
+2026-03-03T11:02:00Z,whatsapp,919876540013,track order BL12999,Order Status
+2026-03-03T11:17:00Z,email,user11@example.com,delivery delay update needed,Delivery Delay
+2026-03-03T11:28:00Z,instagram,ig_209,plan cancel subscription charge stopped?,Subscription Issue
+2026-03-03T11:42:00Z,website_chat,web_998,is this product safe for beginners,General Query
+2026-03-04T09:12:00Z,whatsapp,919876540014,order status pls,Order Status
+2026-03-04T09:24:00Z,instagram,ig_210,paise wapas karo refund,Refund Request
+2026-03-04T09:36:00Z,email,user12@example.com,still waiting since 5 days,Delivery Delay
+2026-03-04T09:49:00Z,website_chat,web_999,auto debit happened after cancellation,Subscription Issue
+2026-03-04T10:04:00Z,whatsapp,919876540015,payment failed can I retry,Payment Issue
+2026-03-04T10:18:00Z,email,user13@example.com,wrong flavour delivered complaint,Product Complaint
+2026-03-04T10:31:00Z,instagram,ig_211,what is the discount on combo,General Query
+2026-03-05T10:12:00Z,whatsapp,919876540016,delivery status?,Order Status
+2026-03-05T10:25:00Z,email,user14@example.com,wapas karo amount,Refund Request
+2026-03-05T10:39:00Z,website_chat,web_1000,not received shipment yet,Delivery Delay
+2026-03-05T10:55:00Z,instagram,ig_212,cancel membership and stop billing,Subscription Issue
+2026-03-05T11:07:00Z,whatsapp,919876540017,money deducted no confirmation,Payment Issue
+2026-03-05T11:22:00Z,email,user15@example.com,expired product received please help,Product Complaint
+2026-03-05T11:36:00Z,website_chat,web_1001,price of isolate and availability,General Query

@@ -1,0 +1,54 @@
+flowchart TB
+    subgraph Channels[Inbound Channels]
+        WA[WhatsApp API]
+        IG[Instagram Graph API]
+        EM[Email Parser]
+        WC[Website Chat Webhook]
+    end
+
+    WA --> INJ[Ingestion Service / n8n Webhook]
+    IG --> INJ
+    EM --> INJ
+    WC --> INJ
+
+    INJ --> Q[RabbitMQ Exchange]
+    Q --> Q1[Queue: classify]
+    Q --> Q2[Queue: escalate]
+    Q --> Q3[Queue: analytics]
+
+    subgraph Workers[n8n Worker Pool]
+        W1[Worker A: Rules + AI Fallback]
+        W2[Worker B: Rules + AI Fallback]
+        W3[Worker C: Rules + AI Fallback]
+    end
+
+    Q1 --> W1
+    Q1 --> W2
+    Q1 --> W3
+
+    W1 --> RESP[Reply Dispatcher]
+    W2 --> RESP
+    W3 --> RESP
+
+    RESP --> CWA[WhatsApp Send]
+    RESP --> CIG[Instagram Send]
+    RESP --> CEM[Email Send]
+
+    W1 --> ESC[Escalation Worker]
+    W2 --> ESC
+    W3 --> ESC
+    Q2 --> ESC
+    ESC --> NT[Notion Ticket]
+    ESC --> SP[Support Alert]
+
+    Q3 --> AN[Analytics Writer]
+    AN --> GS[Google Sheets / Data Store]
+    GS --> BI[Looker Studio]
+
+    W1 --> DLQ[Dead Letter Queue]
+    W2 --> DLQ
+    W3 --> DLQ
+
+    MON[Monitoring + Alerting] --> INJ
+    MON --> Workers
+    MON --> Q

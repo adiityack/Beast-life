@@ -1,0 +1,25 @@
+# Common ignores for macOS, Python, Node, editors, and temp files
+.DS_Store
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+dist/
+build/
+.pytest_cache/
+.coverage
+*.log
+.idea/
+.vscode/
+.cache/
+*.sqlite3
+*.db
+*.sqlite
+*.swo
+*.swp
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.tmp

@@ -1,0 +1,477 @@
+{
+  "name": "Beastlife Support Automation Prototype",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "beastlife-support-inbound",
+        "responseMode": "onReceived"
+      },
+      "id": "Webhook_1",
+      "name": "Inbound Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [120, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $json.body || $json;\n\nconst src = (input.platform || input.channel || input.source || '').toString().toLowerCase();\nlet platform = 'whatsapp';\nif (src.includes('insta')) platform = 'instagram';\nif (src.includes('email') || src.includes('mail')) platform = 'email';\nif (src.includes('chat') || src.includes('web')) platform = 'website_chat';\n\nconst message_text = (input.message_text || input.message || input.text || input.body || '').toString();\nconst sender_id = (input.sender_id || input.from || input.user_id || input.email || '').toString();\nconst timestamp = input.timestamp || new Date().toISOString();\n\nreturn [{\n  json: {\n    platform,\n    sender_id,\n    message_text,\n    timestamp,\n    received_at_ms: Date.now()\n  }\n}];"
+      },
+      "id": "Code_2",
+      "name": "Normalize Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [360, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cleaned = ($json.message_text || '')\n  .trim()\n  .toLowerCase()\n  .replace(/[\\u200B-\\u200D\\uFEFF]/g, '')\n  .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nreturn [{ json: { ...$json, message_clean: cleaned } }];"
+      },
+      "id": "Code_3",
+      "name": "Clean Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 320]
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $json.message_clean || '';\nconst raw = ($json.message_text || '').toString();\n\nconst angryHints = [\n  'angry', 'frustrated', 'worst', 'bad service', 'not happy',\n  'complaint', 'gussa', 'bekar', 'bakwas', 'faltu'\n];\n\nconst isLikelyAngry = angryHints.some(h => msg.includes(h)) || /[!]{2,}/.test(raw);\n\nconst rules = [\n  {\n    category: 'Order Status',\n    template: 'beastlife_order_status',\n    keywords: ['order', 'tracking', 'where is my order', 'order status', 'dispatch', 'shipped', 'delivery status']\n  },\n  {\n    category: 'Refund Request',\n    template: 'beastlife_refund_request',\n    keywords: ['refund', 'return', 'money back', 'wapas karo', 'paise wapas', 'cancel order', 'want refund']\n  },\n  {\n    category: 'Delivery Delay',\n    template: 'beastlife_delivery_delay',\n    keywords: ['delay', 'late', 'not received', 'abhi nahi aaya', 'kab aayega', 'still waiting', '5 days', '1 week']\n  },\n  {\n    category: 'Subscription Issue',\n    template: 'beastlife_subscription_issue',\n    keywords: ['subscription', 'plan', 'renew', 'billing', 'auto debit', 'membership', 'cancel subscription']\n  },\n  {\n    category: 'Payment Issue',\n    template: 'beastlife_payment_issue',\n    keywords: ['payment failed', 'payment nahi hua', 'deducted', 'money deducted', 'not charged', 'double charge', 'transaction failed']\n  },\n  {\n    category: 'Product Complaint',\n    template: 'beastlife_product_complaint',\n    keywords: ['damaged', 'broken', 'wrong product', 'quality', 'taste', 'smell', 'expired', 'complaint', 'defective']\n  },\n  {\n    category: 'General Query',\n    template: 'beastlife_general_query',\n    keywords: ['price', 'cost', 'how much', 'available', 'stock', 'buy', 'purchase', 'combo', 'offer', 'discount']\n  }\n];\n\nfor (const rule of rules) {\n  if (rule.keywords.some(k => msg.includes(k))) {\n    return [{\n      json: {\n        ...$json,\n        category: rule.category,\n        sentiment: isLikelyAngry ? 'Angry' : 'Neutral',\n        method: 'Auto',\n        auto_reply_template: rule.template\n      }\n    }];\n  }\n}\n\nreturn [{\n  json: {\n    ...$json,\n    method: 'AI'\n  }\n}];"
+      },
+      "id": "Code_4",
+      "name": "Keyword Classification",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [840, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.method}}",
+              "operation": "equal",
+              "value2": "AI"
+            }
+          ]
+        }
+      },
+      "id": "If_5",
+      "name": "If AI Required",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1080, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.OPENAI_API_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"temperature\": 0,\n  \"max_tokens\": 100,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are a customer support classifier for Beastlife, an Indian fitness supplement brand. Customers write in English, Hindi, or Hinglish. Classify into exactly one category: Order Status, Delivery Delay, Refund Request, Product Complaint, Subscription Issue, Payment Issue, General Query. Also return sentiment as Positive, Neutral, or Angry. Return only JSON in format {\\\"category\\\":\\\"...\\\",\\\"sentiment\\\":\\\"...\\\"}. If unclear, use General Query and Neutral.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{$json.message_text}}\"\n    }\n  ]\n}"
+      },
+      "id": "Http_6",
+      "name": "OpenAI Classifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.item.json.choices?.[0]?.message?.content || '{}';\n\ntry {\n  const cleaned = raw.replace(/```json|```/g, '').trim();\n  const parsed = JSON.parse(cleaned);\n  return [{\n    json: {\n      category: parsed.category || 'General Query',\n      sentiment: parsed.sentiment || 'Neutral',\n      method: 'AI'\n    }\n  }];\n} catch (e) {\n  return [{\n    json: {\n      category: 'General Query',\n      sentiment: 'Neutral',\n      method: 'AI',\n      parse_error: true\n    }\n  }];\n}"
+      },
+      "id": "Code_7",
+      "name": "Parse AI Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1560, 180]
+    },
+    {
+      "parameters": {
+        "mode": "combine"
+      },
+      "id": "Merge_8",
+      "name": "Merge AI With Original",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [1560, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const mapTemplate = {\n  'Order Status': 'beastlife_order_status',\n  'Delivery Delay': 'beastlife_delivery_delay',\n  'Refund Request': 'beastlife_refund_request',\n  'Product Complaint': 'beastlife_product_complaint',\n  'Subscription Issue': 'beastlife_subscription_issue',\n  'Payment Issue': 'beastlife_payment_issue',\n  'General Query': 'beastlife_general_query'\n};\n\nconst j = $json;\nreturn [{\n  json: {\n    ...j,\n    category: j.category || 'General Query',\n    sentiment: j.sentiment || 'Neutral',\n    auto_reply_template: mapTemplate[j.category] || 'beastlife_general_query',\n    method: 'AI'\n  }\n}];"
+      },
+      "id": "Code_9",
+      "name": "Finalize AI Fields",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1800, 340]
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst category = $json.category || 'General Query';\nconst sentiment = $json.sentiment || 'Neutral';\nconst needs_human = sentiment === 'Angry' || category === 'Refund Request' || category === 'Payment Issue';\nconst resolved = needs_human ? 'Escalated' : 'Yes';\n\nconst ts = new Date($json.timestamp || new Date().toISOString());\nconst response_time_sec = Math.max(0, Math.round((Date.now() - ($json.received_at_ms || Date.now())) / 1000));\n\nconst sender_hash = crypto.createHash('sha256').update(($json.sender_id || '').toString()).digest('hex');\n\nconst getIsoWeek = d => {\n  const date = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));\n  const dayNum = date.getUTCDay() || 7;\n  date.setUTCDate(date.getUTCDate() + 4 - dayNum);\n  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1));\n  return Math.ceil((((date - yearStart) / 86400000) + 1) / 7);\n};\n\nreturn [{\n  json: {\n    ...$json,\n    category,\n    sentiment,\n    needs_human,\n    resolved,\n    response_time_sec,\n    sender_hash,\n    message_short_100: ($json.message_text || '').slice(0, 100),\n    message_short_200: ($json.message_text || '').slice(0, 200),\n    week_number: getIsoWeek(ts),\n    month: `${ts.getFullYear()}-${String(ts.getMonth() + 1).padStart(2, '0')}`\n  }\n}];"
+      },
+      "id": "Code_10",
+      "name": "Escalation and Metrics",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2040, 320]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.platform}}",
+                    "rightValue": "whatsapp",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.platform}}",
+                    "rightValue": "instagram",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.platform}}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "conditions": {
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.platform}}",
+                    "rightValue": "website_chat",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "fallbackOutput": 4
+      },
+      "id": "Switch_11",
+      "name": "Switch Platform",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [2280, 320]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{$env.WHATSAPP_PHONE_NUMBER_ID}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.META_WHATSAPP_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{$json.sender_id}}\",\n  \"type\": \"template\",\n  \"template\": {\n    \"name\": \"{{$json.auto_reply_template}}\",\n    \"language\": { \"code\": \"en\" },\n    \"components\": [\n      {\n        \"type\": \"body\",\n        \"parameters\": [\n          { \"type\": \"text\", \"text\": \"Customer\" },\n          { \"type\": \"text\", \"text\": \"BL123456\" },\n          { \"type\": \"text\", \"text\": \"https://beastlife.in/support\" }\n        ]\n      }\n    ]\n  }\n}"
+      },
+      "id": "Http_12",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2520, 140]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{$env.IG_BUSINESS_ID}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.META_INSTAGRAM_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"recipient\": { \"id\": \"{{$json.sender_id}}\" },\n  \"message\": {\n    \"text\": \"This is Beastlife support. We received your {{$json.category}} query and will assist you shortly.\"\n  }\n}"
+      },
+      "id": "Http_13",
+      "name": "Send Instagram Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2520, 320]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{$json.sender_id}}",
+        "subject": "Beastlife Support Response",
+        "message": "=Hi,\n\nWe received your query category: {{$json.category}}.\nStatus: {{$json.resolved}}.\n\nRegards,\nBeastlife Support"
+      },
+      "id": "Gmail_14",
+      "name": "Send Email Reply",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [2520, 500],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Beastlife Gmail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: { ...$json, channel_reply_status: 'No direct outbound configured for this platform in prototype' } }];"
+      },
+      "id": "Code_19",
+      "name": "No-Op Reply Handler",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2520, 620]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{$json.needs_human}}",
+              "operation": "isTrue"
+            }
+          ]
+        }
+      },
+      "id": "If_15",
+      "name": "If Escalation Needed",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2280, 660]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "create",
+        "databaseId": "={{$env.NOTION_DB_ID}}",
+        "title": "={{$json.category + ' | ' + $json.sender_id}}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Category",
+              "textContent": "={{$json.category}}"
+            },
+            {
+              "key": "Sentiment",
+              "textContent": "={{$json.sentiment}}"
+            },
+            {
+              "key": "Platform",
+              "textContent": "={{$json.platform}}"
+            },
+            {
+              "key": "Sender",
+              "textContent": "={{$json.sender_id}}"
+            },
+            {
+              "key": "Message",
+              "textContent": "={{$json.message_text}}"
+            }
+          ]
+        }
+      },
+      "id": "Notion_16",
+      "name": "Create Notion Escalation",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [2520, 620],
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_ME",
+          "name": "Beastlife Notion"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{$env.WHATSAPP_PHONE_NUMBER_ID}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.META_WHATSAPP_TOKEN}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"messaging_product\": \"whatsapp\",\n  \"to\": \"{{$env.SUPPORT_STAFF_PHONE}}\",\n  \"type\": \"text\",\n  \"text\": {\n    \"body\": \"ALERT ESCALATION: {{$json.category}} from {{$json.sender_id}} | Sentiment: {{$json.sentiment}} | Message: {{$json.message_short_100}}\"\n  }\n}"
+      },
+      "id": "Http_17",
+      "name": "Notify Support Staff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2520, 760]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{$env.GSHEET_ID}}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Raw_Log"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Timestamp": "={{new Date($json.timestamp).toISOString()}}",
+            "Platform": "={{$json.platform}}",
+            "SenderID": "={{$json.sender_hash}}",
+            "Message": "={{$json.message_short_200}}",
+            "Category": "={{$json.category}}",
+            "Sentiment": "={{$json.sentiment}}",
+            "Method": "={{$json.method}}",
+            "Resolved": "={{$json.resolved}}",
+            "ResponseTime": "={{$json.response_time_sec}}",
+            "WeekNumber": "={{$json.week_number}}",
+            "Month": "={{$json.month}}"
+          }
+        }
+      },
+      "id": "GS_18",
+      "name": "Append to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [2520, 920],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_ME",
+          "name": "Beastlife Sheets"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Inbound Webhook": {
+      "main": [[{ "node": "Normalize Message", "type": "main", "index": 0 }]]
+    },
+    "Normalize Message": {
+      "main": [[{ "node": "Clean Message", "type": "main", "index": 0 }]]
+    },
+    "Clean Message": {
+      "main": [[{ "node": "Keyword Classification", "type": "main", "index": 0 }]]
+    },
+    "Keyword Classification": {
+      "main": [[{ "node": "If AI Required", "type": "main", "index": 0 }]]
+    },
+    "If AI Required": {
+      "main": [
+        [
+          { "node": "OpenAI Classifier", "type": "main", "index": 0 },
+          { "node": "Merge AI With Original", "type": "main", "index": 0 }
+        ],
+        [{ "node": "Escalation and Metrics", "type": "main", "index": 0 }]
+      ]
+    },
+    "OpenAI Classifier": {
+      "main": [[{ "node": "Parse AI Response", "type": "main", "index": 0 }]]
+    },
+    "Parse AI Response": {
+      "main": [[{ "node": "Merge AI With Original", "type": "main", "index": 1 }]]
+    },
+    "Merge AI With Original": {
+      "main": [[{ "node": "Finalize AI Fields", "type": "main", "index": 0 }]]
+    },
+    "Finalize AI Fields": {
+      "main": [[{ "node": "Escalation and Metrics", "type": "main", "index": 0 }]]
+    },
+    "Escalation and Metrics": {
+      "main": [[
+        { "node": "Switch Platform", "type": "main", "index": 0 },
+        { "node": "If Escalation Needed", "type": "main", "index": 0 },
+        { "node": "Append to Google Sheets", "type": "main", "index": 0 }
+      ]]
+    },
+    "Switch Platform": {
+      "main": [
+        [{ "node": "Send WhatsApp Reply", "type": "main", "index": 0 }],
+        [{ "node": "Send Instagram Reply", "type": "main", "index": 0 }],
+        [{ "node": "Send Email Reply", "type": "main", "index": 0 }],
+        [{ "node": "No-Op Reply Handler", "type": "main", "index": 0 }],
+        [{ "node": "No-Op Reply Handler", "type": "main", "index": 0 }]
+      ]
+    },
+    "If Escalation Needed": {
+      "main": [
+        [
+          { "node": "Create Notion Escalation", "type": "main", "index": 0 },
+          { "node": "Notify Support Staff", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
